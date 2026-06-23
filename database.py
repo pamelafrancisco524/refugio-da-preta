@@ -4,7 +4,7 @@ import os
 
 from flask import g
 
-DATABASE = 'esmalteria.db'
+DATABASE = os.environ.get('DATABASE_PATH', 'esmalteria.db')
 
 SERVICOS_INICIAIS = [
     ('Pedicure', 35.0, 60),
