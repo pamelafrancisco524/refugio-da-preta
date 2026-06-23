@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="secao confirmado">
+    <div class="container">
+        <h2>Solicitação enviada com sucesso</h2>
+        <p>Seu pedido foi registrado como pendente e será confirmado pela equipe do {{ empresa.nome }}.</p>
+        <p><strong>Contato:</strong> {{ empresa.telefone }}</p>
+        <div style="text-align: center; margin-top: 1.5rem; display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap;">
+            <a class="botao" href="{{ url_for('publico.index') }}">Voltar ao início</a>
+            <a class="botao-secundario" href="{{ url_for('publico.agendar_get') }}">Novo agendamento</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

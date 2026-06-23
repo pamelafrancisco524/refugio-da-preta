@@ -1,0 +1,97 @@
+{% extends 'admin/_base.html' %}
+{% block title %}Fotos{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1 class="page-title">Fotos do site</h1>
+  <p class="texto-suave">Adicione, troque ou remova as fotos exibidas no site. Áreas com várias fotos viram um carrossel na página inicial.</p>
+  <form method="POST" action="{{ url_for('admin.redefinir_padrao', aba='fotos') }}" style="margin-top: 10px;" onsubmit="return confirm('Remover todas as fotos e restaurar as imagens padrão?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-secondary">Redefinir padrão</button>
+  </form>
+</div>
+
+<div class="editor-com-previa">
+  <div class="editor-coluna">
+
+{% for chave, grupo in locais.items() %}
+<div class="card" style="max-width: 860px; margin-bottom: 18px;">
+  <div class="fotos-cabecalho">
+    <h2 class="page-title" style="font-size: 1.1rem;">{{ grupo.info.rotulo }}</h2>
+    <span class="fotos-tag">{% if grupo.info.multiplas %}Várias fotos (carrossel){% else %}Foto única{% endif %}</span>
+  </div>
+
+  {% if grupo.fotos %}
+  <div class="fotos-grade">
+    {% for foto in grupo.fotos %}
+    <div class="foto-admin">
+      <img src="{{ url_for('static', filename='img/' + foto.arquivo) }}" alt="{{ foto.titulo or 'Foto' }}">
+      {% if foto.titulo %}<p class="foto-admin-titulo">{{ foto.titulo }}</p>{% endif %}
+      <div class="foto-admin-acoes">
+        {% if grupo.info.multiplas %}
+        <form method="POST" action="{{ url_for('admin.mover_foto', id=foto.id) }}" class="form-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="direcao" value="subir">
+          <button type="submit" class="btn btn-secondary btn-sm" {% if loop.first %}disabled{% endif %} aria-label="Subir">↑</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin.mover_foto', id=foto.id) }}" class="form-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="direcao" value="descer">
+          <button type="submit" class="btn btn-secondary btn-sm" {% if loop.last %}disabled{% endif %} aria-label="Descer">↓</button>
+        </form>
+        {% endif %}
+        <form method="POST" action="{{ url_for('admin.remover_foto', id=foto.id) }}" class="form-inline" onsubmit="return confirm('Remover esta foto?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger btn-sm">Remover</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="texto-suave">Nenhuma foto cadastrada ainda.</p>
+  {% endif %}
+
+  <form method="POST" action="{{ url_for('admin.adicionar_foto', local=chave) }}" enctype="multipart/form-data" class="form-grid fotos-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group">
+      <label class="form-label" for="foto-{{ chave }}">{% if grupo.info.multiplas %}Adicionar nova foto{% else %}Trocar a foto{% endif %}</label>
+      <input class="form-input" type="file" id="foto-{{ chave }}" name="foto" accept="image/*" required>
+      <span class="form-help">Formatos aceitos: png, jpg, jpeg, webp ou gif (até 5 MB).</span>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="titulo-{{ chave }}">Legenda (opcional)</label>
+      <input class="form-input" type="text" id="titulo-{{ chave }}" name="titulo" maxlength="120" placeholder="Ex: Esmaltação nude">
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{% if grupo.info.multiplas %}Adicionar foto{% else %}Salvar foto{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endfor %}
+
+  </div>
+
+  <aside class="previa-coluna">
+    <div class="previa-cabecalho">
+      <strong>Prévia do site</strong>
+      <button type="button" id="atualizar-previa" class="btn btn-secondary btn-sm">Atualizar</button>
+    </div>
+    <div class="previa-frame">
+      <iframe id="previa-site" src="{{ url_for('publico.index') }}" title="Prévia do site"></iframe>
+    </div>
+    <p class="form-help">A prévia recarrega ao adicionar ou remover uma foto. Use "Atualizar" se precisar forçar.</p>
+  </aside>
+</div>
+
+<script>
+  (function () {
+    var botao = document.getElementById('atualizar-previa');
+    var iframe = document.getElementById('previa-site');
+    if (botao && iframe) {
+      botao.addEventListener('click', function () { iframe.contentWindow.location.reload(); });
+    }
+  })();
+</script>
+
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="hero">
+    <div class="container hero-conteudo">
+        <div class="hero-texto">
+            <p class="subtitulo">{{ textos['texto.hero_subtitulo'] }}</p>
+            <h1 class="hero-titulo">{{ empresa.nome }}</h1>
+            <p class="hero-italic-linha"><em>em cada detalhe.</em></p>
+            <p class="hero-desc">{{ textos['texto.hero_p1'] }}</p>
+            <div class="hero-botoes">
+                <a class="botao-hero-principal" href="{{ url_for('publico.agendar_get') }}">{{ textos['texto.hero_botao'] }}</a>
+                <a class="botao-hero-secundario" href="{{ empresa.instagram_url }}" target="_blank">{{ textos['texto.hero_botao_insta'] }}</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="secao chamada-agendamento">
+    <div class="container chamada-final-conteudo">
+        <p class="subtitulo subtitulo-escuro">{{ textos['texto.chamada_subtitulo'] }}</p>
+        <h2>{{ textos['texto.chamada_titulo'] }}</h2>
+        <p class="texto-central">{{ textos['texto.chamada_texto'] }}</p>
+        <a class="botao-destaque" href="{{ url_for('publico.agendar_get') }}">{{ textos['texto.hero_botao'] }}</a>
+    </div>
+</section>
+
+<section id="servicos" class="secao">
+    <div class="container">
+        <h2>{{ textos['texto.servicos_titulo'] }}</h2>
+        <p class="texto-central">{{ textos['texto.servicos_texto'] }}</p>
+        <div class="cards-servicos">
+            {% for s in servicos %}
+            <div class="card-servico">
+                <h3>{{ s.nome }}</h3>
+                <p><strong>Valor:</strong> R$ {{ "%.2f"|format(s.preco) }}</p>
+                <p><strong>Duração:</strong> {{ s.duracao_min }} minutos</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section id="galeria" class="secao galeria-fundo">
+    <div class="container">
+        <h2>{{ textos['texto.galeria_titulo'] }}</h2>
+        <p class="texto-central">{{ textos['texto.galeria_texto'] }}</p>
+        {% if galeria %}
+        <div class="carrossel" data-carrossel>
+            <div class="carrossel-janela">
+                <button type="button" class="carrossel-seta carrossel-prev" aria-label="Foto anterior">‹</button>
+                <div class="carrossel-trilha">
+                    {% for foto in galeria %}
+                    <div class="carrossel-item">
+                        <img src="{{ url_for('static', filename='img/' + foto.arquivo) }}" alt="{{ foto.titulo or 'Trabalho da galeria' }}" data-legenda="{{ foto.titulo or '' }}">
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="button" class="carrossel-seta carrossel-next" aria-label="Próxima foto">›</button>
+            </div>
+            <p class="carrossel-legenda" aria-live="polite"></p>
+            <div class="carrossel-pontos" aria-hidden="true"></div>
+        </div>
+        {% else %}
+        <p class="texto-central">Em breve novas fotos dos trabalhos.</p>
+        {% endif %}
+    </div>
+</section>
+
+<section id="dona" class="secao">
+    <div class="container dona-grid">
+        <div class="dona-foto">
+            <img src="{{ url_for('static', filename='img/' + (foto_dona or empresa.foto_dona)) }}" alt="Foto de {{ empresa.dona }}">
+        </div>
+        <div class="dona-texto">
+            <p class="subtitulo subtitulo-escuro">{{ textos['texto.responsavel_subtitulo'] }}</p>
+            <h2>{{ empresa.dona }}</h2>
+            <p>{{ textos['texto.responsavel_p1'] }}</p>
+            <p>{{ textos['texto.responsavel_p2'] }}</p>
+            <a class="botao" href="{{ url_for('publico.agendar_get') }}">{{ textos['texto.responsavel_botao'] }}</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

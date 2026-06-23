@@ -1,0 +1,162 @@
+{% extends 'admin/_base.html' %}
+{% block title %}Agendamentos{% endblock %}
+{% block content %}
+
+<nav class="tabs" aria-label="Tabs de atendimentos">
+  <a href="{{ url_for('admin.dashboard') }}" class="tab tab-active">Agendamentos</a>
+  <a href="{{ url_for('admin.atendimentos', aba='confirmados') }}" class="tab">Confirmados</a>
+  <a href="{{ url_for('admin.atendimentos', aba='concluidos') }}" class="tab">Concluídos</a>
+  <a href="{{ url_for('admin.atendimentos', aba='pagos') }}" class="tab">Pagos</a>
+</nav>
+
+<div class="page-header">
+  <h1 class="page-title">
+    Agendamentos
+    <span class="page-counter">{{ agendamentos|length }} no resultado</span>
+  </h1>
+</div>
+
+{% if kpis %}
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="kpi-label">Atendimentos hoje</div>
+    <div class="kpi-value">{{ kpis.hoje }}</div>
+    <div class="kpi-detail">{{ kpis.confirmados_hoje }} confirmado{{ '' if kpis.confirmados_hoje == 1 else 's' }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Pendentes futuras</div>
+    <div class="kpi-value">{{ kpis.pendentes }}</div>
+    <div class="kpi-detail">Aguardando confirmação</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Receita prevista da semana</div>
+    <div class="kpi-value">R$ {{ '%.2f'|format(kpis.receita_semana or 0)|replace('.', ',') }}</div>
+    <div class="kpi-detail">Soma dos serviços não cancelados</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Profissionais ativas</div>
+    <div class="kpi-value">{{ kpis.profissionais_ativas }}</div>
+    <div class="kpi-detail"><a href="{{ url_for('admin.profissionais') }}">Gerenciar</a></div>
+  </div>
+</div>
+{% endif %}
+
+<form class="filters" method="GET" action="{{ url_for('admin.dashboard') }}">
+  <div class="form-group">
+    <label class="form-label" for="filtro-status">Status</label>
+    <select class="form-select" name="status" id="filtro-status">
+      <option value="">Todos</option>
+      <option value="pendente" {% if filtro_status == 'pendente' %}selected{% endif %}>Pendente</option>
+      <option value="confirmado" {% if filtro_status == 'confirmado' %}selected{% endif %}>Confirmado</option>
+      <option value="cancelado" {% if filtro_status == 'cancelado' %}selected{% endif %}>Cancelado</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label class="form-label" for="filtro-data">Data</label>
+    <input class="form-input" type="date" name="data" id="filtro-data" value="{{ filtro_data or '' }}">
+  </div>
+  <div class="form-group">
+    <label class="form-label" for="filtro-profissional">Profissional</label>
+    <select class="form-select" name="profissional_id" id="filtro-profissional">
+      <option value="">Todas</option>
+      {% for p in profissionais %}
+      <option value="{{ p.id }}" {% if filtro_profissional == p.id|string %}selected{% endif %}>{{ p.nome }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary">Filtrar</button>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-secondary">Limpar</a>
+  </div>
+</form>
+
+{% if tem_completos_para_arquivar %}
+<div class="card-aviso-historico">
+  <div class="card-aviso-historico-texto">
+    <strong>Existem atendimentos confirmados com data passada.</strong>
+    <p>Mova-os para o histórico para limpar o dashboard.</p>
+  </div>
+  <form method="POST" action="{{ url_for('admin.agendamentos_arquivar_completos') }}" onsubmit="return confirm('Mover todos os atendimentos confirmados passados para o histórico?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-primary">Mover todos completos para histórico</button>
+  </form>
+</div>
+{% endif %}
+
+{% if agendamentos %}
+<div class="table-wrapper">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Cliente</th>
+        <th>Contato</th>
+        <th>Profissional</th>
+        <th>Serviço</th>
+        <th>Data</th>
+        <th>Horário</th>
+        <th>Status</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in agendamentos %}
+      <tr>
+        <td><strong>{{ a.cliente_nome }}</strong></td>
+        <td>{{ a.telefone }}</td>
+        <td>{{ a.profissional_nome }}</td>
+        <td>{{ a.servico_nome }}<div style="font-size:0.85rem;color:var(--cinza-500);">R$ {{ '%.2f'|format(a.preco)|replace('.', ',') }} · {{ a.duracao_min }} min</div></td>
+        <td>{{ a.data }}</td>
+        <td>{{ a.horario }}</td>
+        <td><span class="badge badge-{{ a.status }}">{{ a.status }}</span></td>
+        <td class="actions">
+          <a class="btn btn-sm btn-secondary" href="{{ url_for('admin.agendamento_editar', id=a.id) }}">Editar</a>
+          {% if a.status != 'confirmado' %}
+          <form method="POST" action="{{ url_for('admin.atualizar_status', id=a.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="novo_status" value="confirmado">
+            <button type="submit" class="btn btn-sm btn-success">Confirmar</button>
+          </form>
+          {% endif %}
+          {% if a.status != 'cancelado' %}
+          <form method="POST" action="{{ url_for('admin.atualizar_status', id=a.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="novo_status" value="cancelado">
+            <button type="submit" class="btn btn-sm btn-danger">Cancelar</button>
+          </form>
+          {% endif %}
+          {% if a.status != 'pendente' %}
+          <form method="POST" action="{{ url_for('admin.atualizar_status', id=a.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="novo_status" value="pendente">
+            <button type="submit" class="btn btn-sm btn-secondary">Pendente</button>
+          </form>
+          {% endif %}
+          {% if a.status == 'confirmado' and a.data < hoje %}
+          <form method="POST" action="{{ url_for('admin.agendamento_arquivar', id=a.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-secondary">Mover p/ histórico</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card empty-state">
+  <p><strong>Nenhum agendamento encontrado.</strong></p>
+  <p>Quando uma cliente agendar, o registro aparecerá aqui.</p>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top: 28px; border-color: var(--vermelho-erro);">
+  <h2 class="page-title" style="font-size: 1rem; color: var(--vermelho-erro);">Manutenção</h2>
+  <p class="texto-suave" style="margin: 6px 0 12px;">Use apenas para limpar dados de teste antes de começar a usar de verdade. <strong>Apaga todos os agendamentos e clientes</strong> — não dá para desfazer.</p>
+  <form method="POST" action="{{ url_for('admin.redefinir_padrao', aba='agendamentos') }}" onsubmit="return confirm('Apagar TODOS os agendamentos e clientes? Esta ação não pode ser desfeita.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-danger">Limpar todos os agendamentos</button>
+  </form>
+</div>
+
+{% endblock %}

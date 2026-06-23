@@ -1,0 +1,57 @@
+{% extends 'admin/_base.html' %}
+{% block title %}Textos{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1 class="page-title">Textos e informações do site</h1>
+  <p class="texto-suave">Edite os títulos, textos e informações que aparecem no site. Deixe um campo vazio para voltar ao texto padrão.</p>
+</div>
+
+<div class="editor-com-previa">
+  <div class="editor-coluna">
+
+    <form method="POST" action="{{ url_for('admin.conteudo') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for grupo, campos in grupos %}
+      <div class="card" style="max-width: 760px; margin-bottom: 18px;">
+        <h2 class="page-title" style="font-size: 1.05rem;">{{ grupo }}</h2>
+        <div class="form-grid">
+          {% for chave, rotulo, padrao, tipo in campos %}
+          <div class="form-group">
+            <label class="form-label" for="{{ chave }}">{{ rotulo }}</label>
+            {% if tipo == 'textarea' %}
+            <textarea class="form-input" id="{{ chave }}" name="{{ chave }}" rows="3" placeholder="{{ padrao }}">{{ valores[chave] }}</textarea>
+            {% else %}
+            <input class="form-input" type="text" id="{{ chave }}" name="{{ chave }}" value="{{ valores[chave] }}" placeholder="{{ padrao }}">
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+
+      <div class="form-actions" style="max-width: 760px;">
+        <button type="submit" class="btn btn-primary">Salvar textos</button>
+        <a href="{{ url_for('admin.dashboard') }}" class="btn btn-secondary">Voltar</a>
+      </div>
+    </form>
+    <form method="POST" action="{{ url_for('admin.redefinir_padrao', aba='texto') }}" style="max-width: 760px; margin-top: 10px;" onsubmit="return confirm('Redefinir todos os textos para os valores padrão?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-secondary">Redefinir padrão</button>
+    </form>
+
+  </div>
+
+  <aside class="previa-coluna">
+    <div class="previa-cabecalho">
+      <strong>Prévia do site</strong>
+      <a href="{{ url_for('publico.index') }}" target="_blank" class="btn btn-secondary btn-sm">Abrir em nova aba</a>
+    </div>
+    <div class="previa-frame">
+      <iframe id="previa-site" src="{{ url_for('publico.index') }}" title="Prévia do site"></iframe>
+    </div>
+    <p class="form-help">Salve para ver os novos textos no site. A prévia recarrega ao salvar.</p>
+  </aside>
+</div>
+
+{% endblock %}

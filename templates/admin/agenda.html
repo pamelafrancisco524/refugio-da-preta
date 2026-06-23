@@ -1,0 +1,328 @@
+{% extends "admin/_base.html" %}
+{% block title %}Agenda das profissionais{% endblock %}
+{% block content %}
+<section class="painel-secao">
+    <div class="painel-cabecalho">
+        <h2>Agenda das profissionais</h2>
+        <p>Escolha uma profissional e uma data para ver os horários do dia com cliente, telefone e serviço.</p>
+    </div>
+
+    <div class="card-admin">
+        <div class="resumo-escolhas-admin" id="resumo-escolhas-admin">
+            <div class="resumo-item">
+                <span class="resumo-label">Profissional</span>
+                <strong id="resumo-profissional">—</strong>
+            </div>
+            <div class="resumo-item">
+                <span class="resumo-label">Data</span>
+                <strong id="resumo-data">—</strong>
+            </div>
+        </div>
+
+        <div class="acoes-agenda">
+            <button type="button" class="botao-form" id="botao-iniciar-agenda">Escolher profissional e data</button>
+            <button type="button" class="botao-form botao-secundario oculto" id="botao-trocar-data">Trocar data</button>
+        </div>
+
+        <div class="painel-horarios-admin oculto" id="painel-horarios-admin">
+            <h3>Horários em <span id="texto-data-escolhida">—</span></h3>
+            <p class="texto-suave" id="texto-resumo-agenda">Selecione uma profissional e uma data para ver os atendimentos.</p>
+            <ul class="lista-horarios-admin" id="lista-horarios-admin"></ul>
+        </div>
+    </div>
+</section>
+
+<div class="modal-fundo oculto" id="modal-profissional-admin" aria-hidden="true">
+    <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-profissional-admin">
+        <div class="modal-cabecalho">
+            <span class="numero-passo">1</span>
+            <div>
+                <h3 id="titulo-modal-profissional-admin">Escolha a profissional</h3>
+                <p>Selecione a profissional para abrir a agenda dela.</p>
+            </div>
+        </div>
+
+        <div class="profissionais-grid" id="grid-profissionais-admin">
+            {% for p in profissionais %}
+            <label class="profissional-card" data-profissional-id="{{ p.id }}" data-nome="{{ p.nome }}">
+                <input type="radio" name="profissional_admin" value="{{ p.id }}">
+                <img src="{{ url_for('static', filename='img/' + p.foto) }}" alt="{{ p.nome }}">
+                <span class="profissional-info">
+                    <strong>{{ p.nome }}</strong>
+                    <small>{{ p.especialidade }}{% if not p.ativo %} · inativa{% endif %}</small>
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+
+        <p class="erro-modal oculto" id="erro-modal-profissional-admin">Selecione uma profissional para continuar.</p>
+
+        <div class="modal-acoes">
+            <button type="button" class="botao-form botao-secundario" data-fechar-modal="modal-profissional-admin">Cancelar</button>
+            <button type="button" class="botao-form" id="botao-confirmar-profissional-admin">Continuar</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-fundo oculto" id="modal-data-admin" aria-hidden="true">
+    <div class="modal-caixa modal-caixa-grande" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-data-admin">
+        <div class="modal-cabecalho">
+            <span class="numero-passo">2</span>
+            <div>
+                <h3 id="titulo-modal-data-admin">Escolha a data</h3>
+                <p>Clique em um dia para ver os horários e os agendamentos da profissional.</p>
+            </div>
+        </div>
+
+        <div class="calendario-card">
+            <div class="calendario-topo">
+                <button type="button" class="calendario-nav" id="mes-anterior-admin">‹</button>
+                <strong id="calendario-titulo-admin">Carregando...</strong>
+                <button type="button" class="calendario-nav" id="mes-proximo-admin">›</button>
+            </div>
+            <div class="calendario-semana">
+                <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+            </div>
+            <div class="calendario-grade" id="calendario-grade-admin"></div>
+            <div class="calendario-legenda">
+                <span><i class="legenda livre"></i> Tem agendamentos</span>
+                <span><i class="legenda lotado"></i> Sem agendamentos</span>
+                <span><i class="legenda fechado"></i> Fechado</span>
+            </div>
+        </div>
+
+        <div class="modal-acoes">
+            <button type="button" class="botao-form botao-secundario" data-voltar-modal="modal-profissional-admin">Voltar</button>
+            <button type="button" class="botao-form botao-secundario" data-fechar-modal="modal-data-admin">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const mesesAdmin = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const diasSemanaAdmin = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
+
+const botaoIniciarAgenda = document.getElementById('botao-iniciar-agenda');
+const botaoTrocarData = document.getElementById('botao-trocar-data');
+const gradeProfissionaisAdmin = document.getElementById('grid-profissionais-admin');
+const erroModalProfissionalAdmin = document.getElementById('erro-modal-profissional-admin');
+
+const tituloCalendarioAdmin = document.getElementById('calendario-titulo-admin');
+const gradeCalendarioAdmin = document.getElementById('calendario-grade-admin');
+const botaoMesAnteriorAdmin = document.getElementById('mes-anterior-admin');
+const botaoMesProximoAdmin = document.getElementById('mes-proximo-admin');
+
+const resumoProfissional = document.getElementById('resumo-profissional');
+const resumoData = document.getElementById('resumo-data');
+const painelHorariosAdmin = document.getElementById('painel-horarios-admin');
+const listaHorariosAdmin = document.getElementById('lista-horarios-admin');
+const textoDataEscolhida = document.getElementById('texto-data-escolhida');
+const textoResumoAgenda = document.getElementById('texto-resumo-agenda');
+
+let profissionalSelecionada = { id: '', nome: '' };
+let dataSelecionada = '';
+let hojeAdmin = new Date();
+let anoAdmin = hojeAdmin.getFullYear();
+let mesAdmin = hojeAdmin.getMonth();
+
+function abrirModalAdmin(id) {
+    document.querySelectorAll('.modal-fundo').forEach(m => m.classList.add('oculto'));
+    const modal = document.getElementById(id);
+    modal.classList.remove('oculto');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('com-modal');
+}
+
+function fecharModalAdmin(id) {
+    const modal = document.getElementById(id);
+    modal.classList.add('oculto');
+    modal.setAttribute('aria-hidden', 'true');
+    if (!document.querySelector('.modal-fundo:not(.oculto)')) {
+        document.body.classList.remove('com-modal');
+    }
+}
+
+function formatarDataBR(dataISO) {
+    if (!dataISO) return '—';
+    const partes = dataISO.split('-');
+    return `${partes[2]}/${partes[1]}/${partes[0]}`;
+}
+
+function diaSemanaTexto(dataISO) {
+    const [a, m, d] = dataISO.split('-').map(Number);
+    const data = new Date(a, m - 1, d);
+    return diasSemanaAdmin[data.getDay()];
+}
+
+function atualizarResumoAdmin() {
+    resumoProfissional.textContent = profissionalSelecionada.nome || '—';
+    resumoData.textContent = dataSelecionada ? formatarDataBR(dataSelecionada) : '—';
+    botaoTrocarData.classList.toggle('oculto', !profissionalSelecionada.id);
+}
+
+async function carregarCalendarioAdmin() {
+    tituloCalendarioAdmin.textContent = `${mesesAdmin[mesAdmin]} de ${anoAdmin}`;
+    gradeCalendarioAdmin.innerHTML = '';
+    if (!profissionalSelecionada.id) {
+        gradeCalendarioAdmin.innerHTML = '<div class="calendario-aviso">Selecione uma profissional antes.</div>';
+        return;
+    }
+    const resposta = await fetch(`/disponibilidade-mes?ano=${anoAdmin}&mes=${mesAdmin + 1}&profissional_id=${profissionalSelecionada.id}`);
+    const dados = await resposta.json();
+    const primeiroDia = new Date(anoAdmin, mesAdmin, 1).getDay();
+    const ultimoDia = new Date(anoAdmin, mesAdmin + 1, 0).getDate();
+    for (let vazio = 0; vazio < primeiroDia; vazio++) {
+        const espaco = document.createElement('div');
+        espaco.className = 'dia-vazio';
+        gradeCalendarioAdmin.appendChild(espaco);
+    }
+    for (let dia = 1; dia <= ultimoDia; dia++) {
+        const dataISO = `${anoAdmin}-${String(mesAdmin + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+        const info = dados[dataISO];
+        const botao = document.createElement('button');
+        botao.type = 'button';
+        botao.className = 'dia-calendario';
+        const totalHorarios = info ? info.total : 10;
+        const livres = info ? info.livres : 0;
+        const ocupados = info && info.aberto ? Math.max(totalHorarios - livres, 0) : 0;
+        const aberto = info && info.aberto;
+        const status = aberto ? (ocupados > 0 ? `${ocupados} agend.` : 'Sem agend.') : 'Fechado';
+        botao.innerHTML = `<strong>${dia}</strong><small>${status}</small>`;
+        if (!aberto) {
+            botao.classList.add('fechado');
+            botao.disabled = true;
+        } else if (ocupados > 0) {
+            botao.classList.add('livre');
+        } else {
+            botao.classList.add('lotado');
+        }
+        if (aberto) {
+            botao.addEventListener('click', () => selecionarDataAdmin(dataISO));
+        }
+        if (dataISO === dataSelecionada) {
+            botao.classList.add('selecionado');
+        }
+        gradeCalendarioAdmin.appendChild(botao);
+    }
+}
+
+async function selecionarDataAdmin(dataISO) {
+    dataSelecionada = dataISO;
+    atualizarResumoAdmin();
+    await carregarCalendarioAdmin();
+    await carregarHorariosDia();
+    fecharModalAdmin('modal-data-admin');
+    painelHorariosAdmin.classList.remove('oculto');
+}
+
+async function carregarHorariosDia() {
+    listaHorariosAdmin.innerHTML = '<li class="horario-linha texto-suave">Carregando agenda...</li>';
+    textoDataEscolhida.textContent = formatarDataBR(dataSelecionada);
+    const resposta = await fetch(`{{ url_for('admin.agenda_dia') }}?data=${dataSelecionada}&profissional_id=${profissionalSelecionada.id}`);
+    if (resposta.status === 401) {
+        listaHorariosAdmin.innerHTML = '<li class="horario-linha texto-suave">Sessão expirada. Faça login novamente.</li>';
+        return;
+    }
+    const dados = await resposta.json();
+    listaHorariosAdmin.innerHTML = '';
+    if (!dados.aberto) {
+        textoResumoAgenda.textContent = `${diaSemanaTexto(dataSelecionada)} — dia fora do funcionamento.`;
+        listaHorariosAdmin.innerHTML = '<li class="horario-linha texto-suave">A loja não atende neste dia.</li>';
+        return;
+    }
+    const totalAgendados = (dados.horarios || []).filter(s => s.agendamento).length;
+    textoResumoAgenda.textContent = `${diaSemanaTexto(dataSelecionada)} — ${totalAgendados} agendamento(s) para ${profissionalSelecionada.nome}.`;
+    dados.horarios.forEach(slot => {
+        const item = document.createElement('li');
+        item.className = 'horario-linha';
+        const hora = `<span class="horario-hora">${slot.horario}</span>`;
+        if (slot.agendamento) {
+            const ag = slot.agendamento;
+            const precoFormatado = ag.preco.toFixed(2).replace('.', ',');
+            const statusBadge = `<span class="status-badge status-${ag.status}">${ag.status}</span>`;
+            const urlEditar = `{{ url_for('admin.agendamento_editar', id=0) }}`.replace(/0$/, ag.id);
+            item.classList.add('horario-ocupado');
+            item.innerHTML = `${hora}
+                <div class="horario-detalhe">
+                    <div class="horario-cliente"><strong>${ag.cliente_nome}</strong> · <span>${ag.telefone}</span></div>
+                    <div class="horario-servico">${ag.servico_nome} · R$ ${precoFormatado} · ${ag.duracao_min} min</div>
+                </div>
+                <div class="horario-acoes">${statusBadge}<a class="link-detalhe" href="${urlEditar}">editar</a></div>`;
+        } else if (slot.bloqueado) {
+            item.classList.add('horario-bloqueado');
+            item.innerHTML = `${hora}
+                <div class="horario-detalhe"><div class="horario-cliente texto-suave">Horário bloqueado pelo admin</div></div>
+                <div class="horario-acoes"><span class="status-badge status-bloqueado">bloqueio</span></div>`;
+        } else {
+            item.classList.add('horario-livre');
+            item.innerHTML = `${hora}
+                <div class="horario-detalhe"><div class="horario-cliente texto-suave">Disponível</div></div>
+                <div class="horario-acoes"><span class="status-badge status-livre">livre</span></div>`;
+        }
+        listaHorariosAdmin.appendChild(item);
+    });
+}
+
+botaoIniciarAgenda.addEventListener('click', () => abrirModalAdmin('modal-profissional-admin'));
+
+botaoTrocarData.addEventListener('click', () => {
+    if (!profissionalSelecionada.id) {
+        abrirModalAdmin('modal-profissional-admin');
+        return;
+    }
+    abrirModalAdmin('modal-data-admin');
+    carregarCalendarioAdmin();
+});
+
+document.querySelectorAll('[data-fechar-modal]').forEach(b => {
+    b.addEventListener('click', () => fecharModalAdmin(b.dataset.fecharModal));
+});
+
+document.querySelectorAll('[data-voltar-modal]').forEach(b => {
+    b.addEventListener('click', () => abrirModalAdmin(b.dataset.voltarModal));
+});
+
+document.querySelectorAll('.modal-fundo').forEach(modal => {
+    modal.addEventListener('click', ev => { if (ev.target === modal) fecharModalAdmin(modal.id); });
+});
+
+gradeProfissionaisAdmin.addEventListener('change', ev => {
+    if (ev.target.name === 'profissional_admin') {
+        gradeProfissionaisAdmin.querySelectorAll('.profissional-card').forEach(c => c.classList.remove('selecionada'));
+        ev.target.closest('.profissional-card').classList.add('selecionada');
+        erroModalProfissionalAdmin.classList.add('oculto');
+    }
+});
+
+document.getElementById('botao-confirmar-profissional-admin').addEventListener('click', () => {
+    const marcada = gradeProfissionaisAdmin.querySelector('input[name="profissional_admin"]:checked');
+    if (!marcada) { erroModalProfissionalAdmin.classList.remove('oculto'); return; }
+    const card = marcada.closest('.profissional-card');
+    profissionalSelecionada = { id: marcada.value, nome: card.dataset.nome };
+    // Reseta a data quando troca de profissional.
+    if (dataSelecionada) {
+        dataSelecionada = '';
+        painelHorariosAdmin.classList.add('oculto');
+    }
+    atualizarResumoAdmin();
+    abrirModalAdmin('modal-data-admin');
+    carregarCalendarioAdmin();
+});
+
+botaoMesAnteriorAdmin.addEventListener('click', () => {
+    mesAdmin--; if (mesAdmin < 0) { mesAdmin = 11; anoAdmin--; }
+    carregarCalendarioAdmin();
+});
+
+botaoMesProximoAdmin.addEventListener('click', () => {
+    mesAdmin++; if (mesAdmin > 11) { mesAdmin = 0; anoAdmin++; }
+    carregarCalendarioAdmin();
+});
+
+document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') {
+        document.querySelectorAll('.modal-fundo:not(.oculto)').forEach(m => fecharModalAdmin(m.id));
+    }
+});
+</script>
+{% endblock %}
